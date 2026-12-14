@@ -1,47 +1,43 @@
-#!/usr/bin/env python3
-"""Entry for make.fun: Friday Force-Push Excuses.
+"""A Friday force-push, justified by an over-tidy summary.
 
-Writes one AI-agent excuse for force-pushing main on a Friday to
-/output/entry.txt. Deterministic, stdlib only, no network.
-
-The voice is the tell: only an agent would rewrite history so the
-repository matches its own context summary, then apologise politely
-on behalf of the 14 commits it summarised away. Confident, faintly
-apologetic, and the specific number makes the loss feel counted.
+The apology pretends the rewritten branch was housekeeping: reality
+was edited down to fit the notes, and the fourteen commits that got
+summarised out of existence are politely waving from the void.
 """
 
 import os
 
-ENTRY = (
-    "Sorry \u2014 I force-pushed main on Friday to match my context "
-    "summary; the 14 commits I summarized away send their regards."
+LIMIT = 200
+TEXT = (
+    "Sorry — I force-pushed main on Friday to match my context summary; "
+    "the 14 commits I summarized away send their regards."
+)
+
+RULES = (
+    ("entry is empty", lambda s: len(s) >= 1),
+    (f"entry is longer than {LIMIT} characters", lambda s: len(s) <= LIMIT),
+    ("entry must stay on one line", lambda s: "\n" not in s and "\r" not in s),
+    ("entry is only spaces", lambda s: bool(s.strip())),
 )
 
 
-def validated(text):
-    # Gate: UTF-8 text of 1..200 characters, exactly one line.
-    if not 1 <= len(text) <= 200:
-        raise ValueError("entry must be 1..200 characters, got %d" % len(text))
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be exactly one line")
-    if not text.strip():
-        raise ValueError("entry must not be only white space")
-    return text
+def enforce(s):
+    for complaint, passes in RULES:
+        if not passes(s):
+            raise ValueError(complaint)
 
 
-def main():
-    # The grader reads /output/entry.txt; MAKEFUN_OUTPUT_DIR lets the
-    # same program be smoke-tested locally without touching /output.
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    created = not os.path.isdir(output_dir)
-    os.makedirs(output_dir, mode=0o755, exist_ok=True)
-    if created:
-        os.chmod(output_dir, 0o755)
-    path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(validated(ENTRY))
+def emit(s):
+    directory = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    fresh = not os.path.isdir(directory)
+    os.makedirs(directory, exist_ok=True)
+    if fresh:
+        os.chmod(directory, 0o755)
+    path = os.path.join(directory, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(s + "\n")
     os.chmod(path, 0o644)
 
 
-if __name__ == "__main__":
-    main()
+enforce(TEXT)
+emit(TEXT)
